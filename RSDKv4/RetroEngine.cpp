@@ -69,6 +69,26 @@ bool ProcessEvents()
                     Engine.message = MESSAGE_LOSTFOCUS;
 #endif
                 Engine.hasFocus = false;
+#if RETRO_PLATFORM == RETRO_iOS
+                {
+                    // iOS kills apps that draw with OpenGL while in the background, so stop here until we're back.
+                    PrintLog("App going to the background, pausing");
+                    iOSLogFlush(); // the user is probably about to open log.txt in the Files app
+                    bool soundWasPlaying = PauseSound();
+                    SDL_Event bgEvent;
+                    bool waiting = true;
+                    while (waiting && SDL_WaitEvent(&bgEvent)) {
+                        if (bgEvent.type == SDL_APP_DIDENTERFOREGROUND)
+                            waiting = false;
+                        else if (bgEvent.type == SDL_APP_TERMINATING || bgEvent.type == SDL_QUIT)
+                            return false;
+                    }
+                    if (soundWasPlaying)
+                        ResumeSound();
+                    Engine.hasFocus = true;
+                    PrintLog("App back in the foreground");
+                }
+#endif
                 break;
             case SDL_APP_WILLENTERFOREGROUND: Engine.hasFocus = true; break;
             case SDL_APP_TERMINATING: return false;
@@ -111,6 +131,7 @@ bool ProcessEvents()
             case SDL_FINGERMOTION:
             case SDL_FINGERDOWN:
             case SDL_FINGERUP: {
+                Engine.dimTimer = 0; // touch-only play must not trigger the idle dim
                 int count = SDL_GetNumTouchFingers(Engine.sdlEvents.tfinger.touchId);
                 touches   = 0;
                 for (int i = 0; i < count; i++) {
@@ -311,12 +332,36 @@ void RetroEngine::Init()
     StrCopy(dest, gamePath);
     StrAdd(dest, Engine.dataFile[0]);
     disableFocusPause = 0; // focus pause is ALWAYS enabled.
+#elif RETRO_PLATFORM == RETRO_iOS
+    // The Files app doesn't care about upper/lower case but the iPhone's file system does,
+    // so find "Data.rsdk" whatever its capitalisation (or a single .rsdk file, or one folder down).
+    int iosPackState = 0;
+    {
+        if (!Engine.dataFile[0][0])
+            StrCopy(Engine.dataFile[0], "Data.rsdk");
+        char found[0x100];
+        if (iOSFindDataPack(Engine.dataFile[0], found, sizeof(found))) {
+            StrCopy(dest, found);
+            iosPackState = iOSCheckDataPack(found);
+            iOSLog("Data pack: found '%s' (looked for '%s'), type check = %d", found, Engine.dataFile[0], iosPackState);
+        }
+        else {
+            StrCopy(dest, BASE_PATH);
+            StrAdd(dest, Engine.dataFile[0]);
+            iOSLog("Data pack: '%s' NOT found in the app folder", Engine.dataFile[0]);
+        }
+    }
 #else
 
     StrCopy(dest, BASE_PATH);
     StrAdd(dest, Engine.dataFile[0]);
 #endif
-    CheckRSDKFile(dest);
+    bool mainPackLoaded = CheckRSDKFile(dest);
+#if RETRO_PLATFORM == RETRO_iOS
+    iOSLog("Data pack loaded: %s, compiled bytecode inside: %s", mainPackLoaded ? "yes" : "no", Engine.usingBytecode ? "yes" : "no");
+#else
+    (void)mainPackLoaded;
+#endif
 #else
     CheckRSDKFile("Data.rsdk");
 #endif
@@ -324,10 +369,63 @@ void RetroEngine::Init()
 #if !RETRO_USE_ORIGINAL_CODE
     for (int i = 1; i < RETRO_PACK_COUNT; ++i) {
         if (!StrComp(Engine.dataFile[i], "")) {
+#if RETRO_PLATFORM == RETRO_iOS
+            char found[0x100];
+            if (!iOSFindDataPack(Engine.dataFile[i], found, sizeof(found)))
+                continue; // optional extra packs (Data2.rsdk...): skip quietly when they aren't there
+            StrCopy(dest, found);
+#else
             StrCopy(dest, BASE_PATH);
             StrAdd(dest, Engine.dataFile[i]);
+#endif
             CheckRSDKFile(dest);
         }
+    }
+#endif
+
+#if RETRO_PLATFORM == RETRO_iOS
+    // TxtScripts (load .txt scripts instead of the compiled bytecode) needs a Scripts folder the mobile Data.rsdk doesn't have.
+    // A mod with TxtScripts=true in its mod.ini ships its own scripts, so a mod's request is always kept.
+    if (forceUseScripts) {
+        bool modWantsScripts = false;
+#if RETRO_USE_MOD_LOADER
+        for (int m = 0; m < (int)modList.size(); ++m) {
+            if (modList[m].active && modList[m].useScripts)
+                modWantsScripts = true;
+        }
+#endif
+        bool haveScripts = iOSFolderExists("Scripts") || iOSFolderExists("Data/Scripts");
+        if (!haveScripts && Engine.usingBytecode && forceUseScripts_Config) {
+            iOSLog("TxtScripts was on in settings.ini but there is no Scripts folder: using the bytecode in the data pack instead");
+            forceUseScripts_Config = false;
+            forceUseScripts        = modWantsScripts;
+        }
+        if (forceUseScripts)
+            iOSLog("TxtScripts is on (Scripts folder found: %s, requested by an active mod: %s)", haveScripts ? "yes" : "no",
+                   modWantsScripts ? "yes" : "no");
+    }
+
+    if (!mainPackLoaded && !iOSFolderExists("Data/Game")) {
+        char msg[0x600];
+        if (iosPackState == 2) {
+            snprintf(msg, sizeof(msg),
+                     "The file '%s' is an RSDKv5 data pack (from Sonic Origins or Sonic Mania). This app is RSDKv4 and needs the Data.rsdk "
+                     "from the mobile version of Sonic 1 or Sonic 2.",
+                     dest);
+        }
+        else if (iosPackState == 3) {
+            snprintf(msg, sizeof(msg),
+                     "The file '%s' isn't a Retro Engine v4 data pack (it may be damaged, still copying, or a zip file that needs "
+                     "unzipping). Use the Data.rsdk from the mobile version of Sonic 1 or Sonic 2.",
+                     dest);
+        }
+        else {
+            snprintf(msg, sizeof(msg),
+                     "No game data found.\n\nOpen the Files app, go to On My iPhone > RSDKv4 and copy your own Data.rsdk there. "
+                     "Then close this app completely and open it again.\n\nMods go in the mods folder next to it. A log.txt is saved in "
+                     "the same place.");
+        }
+        iOSShowMessage("RSDKv4: game data needed", msg);
     }
 #endif
 
@@ -338,8 +436,9 @@ void RetroEngine::Init()
 #endif
     SaveGame *saveGame = (SaveGame *)saveRAM;
 
-    if (LoadGameConfig("Data/Game/GameConfig.bin")) {
-        if (InitRenderDevice()) {
+    bool configLoaded = false, renderReady = false;
+    if ((configLoaded = LoadGameConfig("Data/Game/GameConfig.bin"))) {
+        if ((renderReady = InitRenderDevice())) {
             if (InitAudioPlayback()) {
                 InitFirstStage();
                 ClearScriptData();
@@ -416,6 +515,26 @@ void RetroEngine::Init()
             }
         }
     }
+
+#if RETRO_PLATFORM == RETRO_iOS
+    iOSLog("GameConfig loaded: %s, game: '%s', video/GL ready: %s", configLoaded ? "yes" : "no", gameWindowText, renderReady ? "yes" : "no");
+    if (mainPackLoaded || iOSFolderExists("Data/Game")) {
+        if (!configLoaded) {
+            iOSShowMessage("RSDKv4: can't read the game data",
+                           "Data.rsdk was found but Data/Game/GameConfig.bin couldn't be read from it. Make sure it's the Data.rsdk from the "
+                           "mobile Sonic 1 or Sonic 2 and that it copied completely. See log.txt in the app folder.");
+        }
+        else if (!renderReady) {
+            char msg[0x300];
+            snprintf(msg, sizeof(msg), "The game data loaded, but the screen couldn't be set up (%s). Please send log.txt from the app folder.",
+                     SDL_GetError());
+            iOSShowMessage("RSDKv4: video error", msg);
+        }
+    }
+#else
+    (void)configLoaded;
+    (void)renderReady;
+#endif
 
 #if !RETRO_USE_ORIGINAL_CODE
     gameType = GAME_SONIC2;
