@@ -69,6 +69,9 @@ void InitMods()
     sprintf(modBuf, "%smods", modsPath);
 
     fs::path modPath = resolvePath(modBuf);
+#if RETRO_PLATFORM == RETRO_iOS
+    bool newModsFound = false;
+#endif
 
     if (fs::exists(modPath) && fs::is_directory(modPath)) {
         std::string mod_config = modPath.string() + "/modconfig.ini";
@@ -107,8 +110,19 @@ void InitMods()
                     }
 
                     if (flag) {
-                        if (LoadMod(&info, modPath.string(), modDirPath.filename().string(), false))
+#if RETRO_PLATFORM == RETRO_iOS
+                        // On iPhone there's no easy way to reach the dev-menu mod list, so a mod that was just copied into
+                        // the mods folder (not in modconfig.ini yet) starts switched ON. Turn it off in modconfig.ini (Name=false).
+                        bool newModActive = true;
+#else
+                        bool newModActive = false;
+#endif
+                        if (LoadMod(&info, modPath.string(), modDirPath.filename().string(), newModActive)) {
                             modList.push_back(info);
+#if RETRO_PLATFORM == RETRO_iOS
+                            newModsFound = true;
+#endif
+                        }
                     }
                 }
             }
@@ -140,6 +154,11 @@ void InitMods()
         if (modList[m].forceSonic1)
             Engine.forceSonic1 = true;
     }
+
+#if RETRO_PLATFORM == RETRO_iOS
+    if (newModsFound)
+        SaveMods(); // write the new mods into modconfig.ini so they can be switched off there
+#endif
 
     ReadSaveRAMData();
     ReadUserdata();

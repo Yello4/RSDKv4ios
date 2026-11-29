@@ -291,3 +291,12 @@ android/local.properties
 .flatpak-builder
 flatpak/*.apk
 build-dir
+
+## iOS build: downloaded at build time by .github/workflows/build-ios.yml
+[Dd]ependencies/ios/libogg/
+[Dd]ependencies/ios/libvorbis/
+build-ios/
+
+## Game data (never commit copyrighted data)
+*.rsdk
+*.apk

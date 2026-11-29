@@ -1,5 +1,10 @@
 ![](header.png?raw=true)
 
+> ### 📱 iPhone / iPad port
+> This repo adds an iOS build of the RSDKv4 decompilation, with the built-in mod loader and a `mods` folder you can open in the Files app.
+> Download `RSDKv4.ipa` from [Releases](https://github.com/Yello4/RSDKv4ios/releases) and follow the [**iOS guide**](docs/iOS-GUIDE.md) (no Mac needed). No game data is included: use your own `Data.rsdk`.
+
+
 A complete decompilation of Retro Engine v4 and the menus from Sonic 1 and 2 (2013).
 
 # **SUPPORT THE OFFICIAL RELEASE OF SONIC 1 & 2**
