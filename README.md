@@ -1,3 +1,17 @@
+# iOS port with game launcher (this fork)
+
+This fork adds an iPhone/iPad build with a **game library** that opens before the engine starts, so one app can hold several RSDKv4 games (Sonic 1, Sonic 2, mod packs, fan games built on the engine).
+
+* **Get it:** download `RSDKv4.ipa` from the [Releases](../../releases) page (or the latest *Build iOS IPA* workflow run) and sideload it with SideStore, AltStore, Sideloadly or TrollStore. It is unsigned; your sideloading tool signs it.
+* **Add a game:** tap **+**, name it and import its `Data.rsdk`, or in the Files app put it in `On My iPhone > RSDKv4 > Games > <Game Name> > Data.rsdk` (a `Data` folder works too). No game data is included; use files from games you own. A `Data.rsdk` straight in the RSDKv4 folder (the old layout) still shows up as a game.
+* **Customize:** tap **•••** on a game to rename it, or pick its icon, banner or logo from Photos or Files. The art is saved in the game's folder as `icon.png`, `banner.png` and `logo.png`, with the name in `game.json`. Games without art get generated art.
+* **Per-game saves and mods:** each game keeps its saves in `Games/<Game Name>/saves` and its mods in `Games/<Game Name>/mods` (one folder per mod with a `mod.ini`). Turn mods on or off in **••• > Mods**; the engine's own mods menu works too.
+* **Switching games:** the engine keeps global state for the whole process, so it can't safely go back to the library mid-session. To play a different game, close RSDKv4 from the app switcher and open it again.
+
+Build: `.github/workflows/build-ios.yml` (macOS runner, CMake + Xcode generator, `platforms/iOS.cmake`). The launcher is `dependencies/ios/iOSLauncher.mm`; engine changes are limited to iOS `#if` blocks that set the data, save and mods paths before `Engine.Init()` and use OpenGL ES 1.1 like the Android build.
+
+---
+
 ![](header.png?raw=true)
 
 A complete decompilation of Retro Engine v4 and the menus from Sonic 1 and 2 (2013).

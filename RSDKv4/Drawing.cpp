@@ -36,6 +36,11 @@ bool convertTo32Bit     = false;
 bool mixFiltersOnJekyll = false;
 
 #if RETRO_USING_OPENGL
+#if RETRO_PLATFORM == RETRO_iOS
+#define RETRO_DEFAULT_FRAMEBUFFER (iOS_DefaultFramebuffer())
+#else
+#define RETRO_DEFAULT_FRAMEBUFFER (0)
+#endif
 GLint defaultFramebuffer = -1;
 GLuint framebufferHiRes  = -1;
 GLuint renderbufferHiRes = -1;
@@ -75,7 +80,7 @@ int InitRenderDevice()
     flags |= SDL_WINDOW_OPENGL;
 
 #if RETRO_PLATFORM != RETRO_OSX // dude idk either you just gotta trust that this works
-#if RETRO_PLATFORM != RETRO_ANDROID
+#if RETRO_PLATFORM != RETRO_ANDROID && RETRO_PLATFORM != RETRO_iOS
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 #else
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
@@ -207,7 +212,11 @@ int InitRenderDevice()
 
     SDL_GL_SetSwapInterval(Engine.vsync ? 1 : 0);
 
-#if RETRO_PLATFORM != RETRO_ANDROID && RETRO_PLATFORM != RETRO_OSX
+#if RETRO_PLATFORM == RETRO_iOS
+    iOS_CaptureDefaultFramebuffer(); // SDL's GLES view renders into its own framebuffer, not 0
+#endif
+
+#if RETRO_PLATFORM != RETRO_ANDROID && RETRO_PLATFORM != RETRO_OSX && RETRO_PLATFORM != RETRO_iOS
     GLenum err = glewInit();
     if (err != GLEW_OK && err != GLEW_ERROR_NO_GLX_DISPLAY) {
         PrintLog("glew init error:");
@@ -231,7 +240,7 @@ int InitRenderDevice()
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
 
-#if RETRO_PLATFORM == RETRO_ANDROID
+#if RETRO_PLATFORM == RETRO_ANDROID || RETRO_PLATFORM == RETRO_iOS
     Engine.windowScale     = 1;
     displaySettings.width  = SCREEN_XSIZE;
     displaySettings.height = SCREEN_YSIZE;
@@ -262,12 +271,12 @@ int InitRenderDevice()
     glLightfv(GL_LIGHT0, GL_POSITION, lightPos);
     glEnable(GL_LIGHT0);
 
-#if RETRO_PLATFORM == RETRO_ANDROID
+#if RETRO_PLATFORM == RETRO_ANDROID || RETRO_PLATFORM == RETRO_iOS
     Engine.startFullScreen = true;
 #endif
 #endif
 
-#if RETRO_PLATFORM != RETRO_ANDROID
+#if RETRO_PLATFORM != RETRO_ANDROID && RETRO_PLATFORM != RETRO_iOS
     SetScreenDimensions(SCREEN_XSIZE_CONFIG * Engine.windowScale, SCREEN_YSIZE * Engine.windowScale);
 #else
     SetScreenDimensions(SCREEN_XSIZE, SCREEN_YSIZE);
@@ -858,7 +867,7 @@ void SetupViewport()
         glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, texWidth << 1, texHeight << 1, 0, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, 0);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, renderbufferHiRes, 0);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, RETRO_DEFAULT_FRAMEBUFFER);
         glBindTexture(GL_TEXTURE_2D, 0);
 #endif
 
@@ -891,7 +900,7 @@ void SetupViewport()
             glDeleteFramebuffers(1, &framebufferHiRes);
         if (renderbufferHiRes != -1)
             glDeleteTextures(1, &renderbufferHiRes);
-        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_FRAMEBUFFER, RETRO_DEFAULT_FRAMEBUFFER);
 
         framebufferHiRes  = -1;
         renderbufferHiRes = -1;
@@ -967,6 +976,15 @@ void SetFullScreen(bool fs)
 
         SetupViewport();
 #else
+#if RETRO_PLATFORM == RETRO_iOS
+        // display modes can be in points on iOS; the GL drawable is in pixels
+        SDL_GL_GetDrawableSize(Engine.window, &w, &h);
+        if (h > w) {
+            int t = w;
+            w     = h;
+            h     = t;
+        }
+#endif
         displaySettings.height = h;
         displaySettings.width  = w;
         glViewport(0, 0, displaySettings.width, displaySettings.height);

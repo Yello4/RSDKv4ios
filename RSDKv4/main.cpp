@@ -55,6 +55,13 @@ int main(int argc, char *argv[])
 #endif
 
     SDL_SetHint(SDL_HINT_WINRT_HANDLE_BACK_BUTTON, "1");
+
+#if RETRO_PLATFORM == RETRO_iOS
+    // iOS: show the game library first; it sets the game, save and mods folders before the engine starts
+    if (!iOS_PrepareLaunch())
+        return 0;
+#endif
+
     Engine.Init();
     Engine.Run();
 

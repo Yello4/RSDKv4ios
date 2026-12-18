@@ -123,10 +123,16 @@ endif()
 
 if(COMPILE_VORBIS)
     set(VORBIS_DIR dependencies/${DEP_PATH}/libvorbis)
+    # barkmel.c and tone.c are standalone tools with their own main(); the iOS build leaves them out
+    # so they can't shadow SDL's main
+    if(NOT PLATFORM STREQUAL "iOS")
+        set(VORBIS_BARKMEL ${VORBIS_DIR}/lib/barkmel.c)
+        set(VORBIS_TONE ${VORBIS_DIR}/lib/tone.c)
+    endif()
     set(OGG_DIR dependencies/${DEP_PATH}/libogg)
     add_library(libvorbis STATIC
         ${VORBIS_DIR}/lib/analysis.c
-        ${VORBIS_DIR}/lib/barkmel.c
+        ${VORBIS_BARKMEL}
         ${VORBIS_DIR}/lib/bitrate.c
         ${VORBIS_DIR}/lib/block.c
         ${VORBIS_DIR}/lib/codebook.c
@@ -145,7 +151,7 @@ if(COMPILE_VORBIS)
         ${VORBIS_DIR}/lib/sharedbook.c
         ${VORBIS_DIR}/lib/smallft.c
         ${VORBIS_DIR}/lib/synthesis.c
-        ${VORBIS_DIR}/lib/tone.c
+        ${VORBIS_TONE}
         ${VORBIS_DIR}/lib/vorbisenc.c
         ${VORBIS_DIR}/lib/vorbisfile.c
         ${VORBIS_DIR}/lib/window.c

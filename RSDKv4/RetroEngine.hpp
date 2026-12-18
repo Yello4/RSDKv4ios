@@ -76,7 +76,8 @@ typedef unsigned int uint;
 #endif
 
 #elif defined __APPLE__
-#if __IPHONEOS__
+#include <TargetConditionals.h>
+#if __IPHONEOS__ || TARGET_OS_IPHONE
 #define RETRO_PLATFORM   (RETRO_iOS)
 #define RETRO_DEVICETYPE (RETRO_MOBILE)
 #else
@@ -110,7 +111,7 @@ typedef unsigned int uint;
 #endif
 
 #if RETRO_PLATFORM == RETRO_WIN || RETRO_PLATFORM == RETRO_OSX || RETRO_PLATFORM == RETRO_LINUX || RETRO_PLATFORM == RETRO_UWP                       \
-    || RETRO_PLATFORM == RETRO_ANDROID
+    || RETRO_PLATFORM == RETRO_ANDROID || RETRO_PLATFORM == RETRO_iOS
 #ifdef RETRO_USE_SDL2
 #define RETRO_USING_SDL1 (0)
 #define RETRO_USING_SDL2 (1)
@@ -164,6 +165,21 @@ typedef unsigned int uint;
 #undef GL_FRAMEBUFFER
 #undef GL_COLOR_ATTACHMENT0
 #undef GL_FRAMEBUFFER_BINDING
+
+#define glGenFramebuffers      glGenFramebuffersOES
+#define glBindFramebuffer      glBindFramebufferOES
+#define glFramebufferTexture2D glFramebufferTexture2DOES
+#define glDeleteFramebuffers   glDeleteFramebuffersOES
+
+#define GL_FRAMEBUFFER         GL_FRAMEBUFFER_OES
+#define GL_COLOR_ATTACHMENT0   GL_COLOR_ATTACHMENT0_OES
+#define GL_FRAMEBUFFER_BINDING GL_FRAMEBUFFER_BINDING_OES
+#elif RETRO_PLATFORM == RETRO_iOS
+// iOS port: OpenGL ES 1.1 (same fixed-function path the Android build uses)
+#define GLES_SILENCE_DEPRECATION
+
+#include <OpenGLES/ES1/gl.h>
+#include <OpenGLES/ES1/glext.h>
 
 #define glGenFramebuffers      glGenFramebuffersOES
 #define glBindFramebuffer      glBindFramebufferOES
@@ -304,6 +320,12 @@ enum RetroGameType {
 #include <Vorbis/vorbisfile.h>
 
 #include "cocoaHelpers.hpp"
+
+#elif RETRO_PLATFORM == RETRO_iOS
+#include <SDL2/SDL.h>
+#include <vorbis/vorbisfile.h>
+
+#include "cocoaHelpers.hpp" // iOS port: launcher + per-game paths (dependencies/ios)
 
 #elif RETRO_USING_SDL2
 #include <SDL2/SDL.h>

@@ -218,6 +218,12 @@ void InitUserdata()
         env->DeleteLocalRef(activity);
         env->DeleteLocalRef(cls);
     }
+#elif RETRO_PLATFORM == RETRO_iOS
+    // iOS port: the launcher picked a game folder (Documents/Games/<name>) and chdir'd into it
+    sprintf(gamePath, "%s", iOS_GetGamePath());
+#if RETRO_USE_MOD_LOADER
+    sprintf(modsPath, "%s/", iOS_GetGamePath());
+#endif
 #endif
 
     char buffer[0x100];
