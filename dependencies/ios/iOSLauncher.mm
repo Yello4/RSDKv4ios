@@ -949,7 +949,7 @@ static void RLAnchorPopover(UIViewController *vc, UIView *source)
                                                                                        : [@"Games/" stringByAppendingString:game.folderName]
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Play" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [self play:game from:sender]; }]];
-    [sheet addAction:[UIAlertAction actionWithTitle:@"Rename" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [self rename:game]; }]];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Rename" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [self renameGame:game]; }]];
     for (NSInteger k = RLArtIcon; k <= RLArtLogo; ++k) {
         [sheet addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"Change %@…", RLArtName((RLArtKind)k)]
                                                   style:UIAlertActionStyleDefault
@@ -975,7 +975,7 @@ static void RLAnchorPopover(UIViewController *vc, UIView *source)
     [self presentViewController:sheet animated:YES completion:nil];
 }
 
-- (void)rename:(RLGame *)game
+- (void)renameGame:(RLGame *)game
 {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Rename"
                                                                message:@"The name shown in the library. The folder in Files keeps its name."
