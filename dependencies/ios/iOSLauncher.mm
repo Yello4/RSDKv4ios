@@ -11,6 +11,9 @@
 // The library runs in a nested run loop inside SDL_main, before Engine.Init(). Picking a game sets the working
 // folder, the save folder and the mods folder, then the engine boots that game. The engine keeps global state for
 // the rest of the process, so switching games means closing the app from the app switcher and opening it again.
+//
+// Optional background music (LauncherMusic.mm) loops the audio file in Documents/Launcher/ while the library is up and is
+// stopped and released before the engine starts. No music is bundled.
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
@@ -22,6 +25,7 @@
 #include <string>
 
 #include "cocoaHelpers.hpp"
+#include "LauncherMusic.h"
 
 #if RETRO_USING_OPENGL
 #include <OpenGLES/ES1/glext.h>
@@ -548,7 +552,13 @@ static void RLWriteHelpFile(void)
                      @"  settings.ini, log.txt\n"
                      @"  game.json, icon.png, banner.png, logo.png   (name and art you set in the app)\n\n"
                      @"A Data.rsdk placed straight in this folder (the old layout) still shows up as a game.\n\n"
-                     @"To switch games after one has started, close RSDKv4 from the app switcher and open it again.\n";
+                     @"To switch games after one has started, close RSDKv4 from the app switcher and open it again.\n\n"
+                     @"Launcher music:\n"
+                     @"  The library can loop your own background music. Tap the music button (top left) in the library:\n"
+                     @"  Choose Music (pick a file from Files), Music on/off, Volume, Remove Music.\n"
+                     @"  Or put one audio file in the Launcher folder here (.ogg, .mp3, .m4a or .wav, e.g. Main Menu.ogg).\n"
+                     @"  A file named music.ogg / music.mp3 / music.m4a wins if there are several. No music comes with the app.\n"
+                     @"  It stops as soon as a game starts. The silent switch mutes it.\n";
     [text writeToFile:[RLDocumentsDir() stringByAppendingPathComponent:@"HOW TO USE.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 
@@ -838,7 +848,12 @@ static void RLAnchorPopover(UIViewController *vc, UIView *source)
     UIBarButtonItem *add     = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(addGame:)];
     UIBarButtonItem *refresh = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(reload)];
     self.navigationItem.rightBarButtonItems = @[ add, refresh ];
-    self.navigationItem.leftBarButtonItem   = [[UIBarButtonItem alloc] initWithTitle:@"Help" style:UIBarButtonItemStylePlain target:self action:@selector(help)];
+    UIBarButtonItem *help  = [[UIBarButtonItem alloc] initWithTitle:@"Help" style:UIBarButtonItemStylePlain target:self action:@selector(help)];
+    UIBarButtonItem *music = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"music.note"]
+                                                              style:UIBarButtonItemStylePlain
+                                                             target:self
+                                                             action:@selector(openMusic)];
+    self.navigationItem.leftBarButtonItems = @[ help, music ];
 
     [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(reload)
@@ -1181,6 +1196,11 @@ static void RLAnchorPopover(UIViewController *vc, UIView *source)
     [self presentViewController:a animated:YES completion:nil];
 }
 
+- (void)openMusic
+{
+    [self.navigationController pushViewController:LauncherMusic_NewSettingsController() animated:YES];
+}
+
 - (void)help
 {
     UIAlertController *a = [UIAlertController
@@ -1189,6 +1209,9 @@ static void RLAnchorPopover(UIViewController *vc, UIView *source)
                                  @"game's Data.rsdk (or Data folder). Its saves go in saves/ and its mods in mods/ inside the same folder.\n\n"
                                  @"Use ••• on a game to rename it, pick an icon, banner or logo from Photos or Files, or turn its mods on and "
                                  @"off.\n\nTo switch games after one has started, close RSDKv4 from the app switcher and open it again.\n\n"
+                                 @"Music button (♪): loop your own track in the library. Choose Music, turn it on or off, set the volume or "
+                                 @"remove it. It plays the audio file in RSDKv4 > Launcher (.ogg, .mp3, .m4a or .wav) and stops when a game "
+                                 @"starts.\n\n"
                                  @"No game data comes with this app; use files from games you own."
                   preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
@@ -1239,6 +1262,7 @@ bool iOS_PrepareLaunch(void)
         window.windowLevel                 = UIWindowLevelNormal + 1; // above SDL's launch screen window
         window.rootViewController          = nav;
         [window makeKeyAndVisible];
+        LauncherMusic_Start(docs); // optional music from Documents/Launcher, none bundled
     }
 
     // Run UIKit until a game is picked (SDL's message boxes use the same nested run loop)
@@ -1249,6 +1273,8 @@ bool iOS_PrepareLaunch(void)
     }
 
     @autoreleasepool {
+        LauncherMusic_Stop(); // release the music player before the engine opens SDL audio
+
         NSString *gamePath  = chosen.path;
         NSString *savesPath = [chosen savesDir];
         RLMakeDir(savesPath);

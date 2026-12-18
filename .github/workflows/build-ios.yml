@@ -165,4 +165,9 @@ jobs:
 
             **Switching games:** the engine can't safely restart inside the app, so close RSDKv4 from the app switcher and open it again to pick another game.
 
+            **Launcher music (new in ios-launcher-v2):** tap ♪ in the library to Choose Music (from Files), turn it on or off, set the volume, or remove it.
+            Or drop one audio file into On My iPhone > RSDKv4 > Launcher (.ogg, .mp3, .m4a or .wav, e.g. "Main Menu.ogg"; music.ogg/.mp3/.m4a wins if there are several).
+            No music is included: use a track you own. Ogg is streamed with libvorbis (long tracks are fine, LOOPSTART/LOOPLENGTH tags are honored);
+            the music stops and is released before the game starts.
+
             Built in CI only; not yet tested on a device. Plus/DLC content is disabled, as in all public decomp builds.

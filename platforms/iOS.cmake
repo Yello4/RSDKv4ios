@@ -10,6 +10,7 @@
 #
 # No game data is bundled. The app opens a game library (dependencies/ios/iOSLauncher.mm); games live in
 # Files app > On My iPhone > RSDKv4 > Games > <Game Name> > Data.rsdk.
+# The library loops optional background music from Documents/Launcher/ (dependencies/ios/LauncherMusic.mm); none is bundled.
 
 set(DEP_PATH ios)
 
@@ -33,11 +34,15 @@ set(RETRO_IOS_RESOURCES
 add_executable(RetroEngine MACOSX_BUNDLE
     ${RETRO_FILES}
     ${CMAKE_SOURCE_DIR}/dependencies/ios/iOSLauncher.mm
+    ${CMAKE_SOURCE_DIR}/dependencies/ios/LauncherMusic.mm
     ${RETRO_IOS_RESOURCES}
 )
 
 target_compile_definitions(RetroEngine PRIVATE RSDK_IOS_PORT_VERSION="${RETRO_IOS_PORT_VERSION}" GLES_SILENCE_DEPRECATION=1)
-set_source_files_properties(${CMAKE_SOURCE_DIR}/dependencies/ios/iOSLauncher.mm PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+set_source_files_properties(
+    ${CMAKE_SOURCE_DIR}/dependencies/ios/iOSLauncher.mm
+    ${CMAKE_SOURCE_DIR}/dependencies/ios/LauncherMusic.mm
+    PROPERTIES COMPILE_FLAGS "-fobjc-arc")
 target_include_directories(RetroEngine PRIVATE ${CMAKE_SOURCE_DIR}/dependencies/ios)
 
 # libogg needs config_types.h (upstream keeps one for Android)
